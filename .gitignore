@@ -1,0 +1,12 @@
+target/
+*.class
+node_modules/
+dist/
+.env
+__pycache__/
+venv/
+.venv/
+*.pyc
+.idea/
+.DS_Store
+Thumbs.db
