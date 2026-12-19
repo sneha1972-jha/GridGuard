@@ -99,11 +99,11 @@ public class SensorService {
     private void raiseThresholdAlerts(Sensor sensor) {
         Long assetId = sensor.getAsset().getId();
 
-        if (sensor.getTemperature() != null && sensor.getTemperature() > 70) {
+        if (AlertThresholds.temperatureBreached(sensor.getTemperature())) {
             createAlertUnlessActive(assetId, TEMPERATURE_PREFIX,
                     TEMPERATURE_PREFIX + " " + sensor.getTemperature() + "°C", sensor);
         }
-        if (sensor.getVibration() != null && sensor.getVibration() > 3.0) {
+        if (AlertThresholds.vibrationBreached(sensor.getVibration())) {
             createAlertUnlessActive(assetId, VIBRATION_PREFIX,
                     VIBRATION_PREFIX + " " + sensor.getVibration(), sensor);
         }

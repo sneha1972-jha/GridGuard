@@ -7,14 +7,18 @@ import { FlashMessage } from "../components/ui/FlashMessage";
 import { Drawer } from "../components/ui/Drawer";
 import { AssetTable } from "../components/assets/AssetTable";
 import { AssetForm } from "../components/assets/AssetForm";
+import { AssetHealthDetail } from "../components/health/AssetHealthDetail";
 import { ASSET_STATUSES } from "../lib/assets";
 import { latestSensorByAsset } from "../lib/sensors";
+import { healthByAssetId } from "../lib/health";
 import { fieldClass, primaryButtonClass } from "../lib/formStyles";
 
 export function AssetsPage({ data }) {
   const {
     assets,
     sensors,
+    assetHealth,
+    healthError,
     loading,
     newAsset,
     setNewAsset,
@@ -33,8 +37,11 @@ export function AssetsPage({ data }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [healthAssetId, setHealthAssetId] = useState(null);
 
   const latestByAsset = useMemo(() => latestSensorByAsset(sensors), [sensors]);
+  const healthByAsset = useMemo(() => healthByAssetId(assetHealth), [assetHealth]);
+  const healthAssessment = healthAssetId != null ? healthByAsset.get(healthAssetId) : null;
 
   const isEditing = editingId !== null;
   const drawerOpen = isEditing || createOpen;
@@ -60,12 +67,20 @@ export function AssetsPage({ data }) {
 
   function openCreate() {
     if (isEditing) cancelEditing();
+    setHealthAssetId(null);
     setCreateOpen(true);
   }
 
   function openEdit(asset) {
     setCreateOpen(false);
+    setHealthAssetId(null);
     startEditing(asset);
+  }
+
+  function openHealth(assetId) {
+    setCreateOpen(false);
+    if (isEditing) cancelEditing();
+    setHealthAssetId(assetId);
   }
 
   function closeDrawer() {
@@ -106,10 +121,15 @@ export function AssetsPage({ data }) {
       </div>
 
       {!drawerOpen && <FlashMessage message={formMessage} />}
+      {healthError && (
+        <p role="alert" className="text-xs text-crit">
+          {healthError}. Health shows the last loaded assessment.
+        </p>
+      )}
 
       <Panel
         title="Registered assets"
-        description="Latest reading and AI status are taken from each asset's most recent sensor record"
+        description="Health is a rule-based heuristic score from stored readings and alerts (not an industrial standard). Latest reading and AI status come from each asset's most recent sensor record."
       >
         {loading ? (
           <div className="flex flex-col gap-3 p-5">
@@ -133,6 +153,8 @@ export function AssetsPage({ data }) {
           <AssetTable
             assets={visibleAssets}
             latestByAsset={latestByAsset}
+            healthByAsset={healthByAsset}
+            onViewHealth={openHealth}
             editingId={editingId}
             onEdit={openEdit}
             onDelete={handleDeleteAsset}
@@ -177,6 +199,19 @@ export function AssetsPage({ data }) {
             message={formMessage}
           />
         )}
+      </Drawer>
+
+      <Drawer
+        open={healthAssessment != null}
+        onClose={() => setHealthAssetId(null)}
+        title={healthAssessment ? `${healthAssessment.assetName} health` : "Asset health"}
+        description={
+          healthAssessment
+            ? `${healthAssessment.assetType?.toLowerCase()} · assessed ${new Date(healthAssessment.assessedAt).toLocaleTimeString()}`
+            : undefined
+        }
+      >
+        {healthAssessment && <AssetHealthDetail assessment={healthAssessment} />}
       </Drawer>
     </div>
   );

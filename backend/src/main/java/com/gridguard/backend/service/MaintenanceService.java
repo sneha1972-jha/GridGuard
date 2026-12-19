@@ -17,6 +17,8 @@ public class MaintenanceService {
     public static final String PENDING = "PENDING";
     // The values the frontend offers (frontend/src/lib/maintenance.js).
     public static final List<String> STATUSES = List.of(PENDING, "IN_PROGRESS", "COMPLETED");
+    // Work that is planned or under way (not yet COMPLETED).
+    public static final List<String> OPEN_STATUSES = List.of(PENDING, "IN_PROGRESS");
 
     private final MaintenanceRepository maintenanceRepository;
     private final AssetRepository assetRepository;

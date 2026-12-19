@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { BrainCircuit, Database, FlaskConical } from "lucide-react";
-import { Panel } from "../components/ui/Panel";
+import { Panel, PanelLink } from "../components/ui/Panel";
 import { EmptyState, Skeleton } from "../components/ui/StateViews";
 import { StatStrip } from "../components/ui/StatStrip";
 import { StoredReadingsScatter } from "../components/ai/StoredReadingsScatter";
@@ -80,7 +80,8 @@ export function AiAnalyticsPage({ data }) {
 
         <Panel
           title="Latest assessment per asset"
-          description="Each asset's most recent stored reading, most unusual first"
+          description="Each asset's most recent stored reading, most unusual first. Rule-based asset health is assessed separately."
+          action={<PanelLink href="#/assets">Asset health</PanelLink>}
         >
           {loading ? (
             <div className="flex flex-col gap-3 p-5">

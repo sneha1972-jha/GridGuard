@@ -1,5 +1,6 @@
 const STATUS_TONE = {
   ACTIVE: "ok",
+  HEALTHY: "ok",
   NORMAL: "ok",
   COMPLETED: "ok",
   RESOLVED: "ok",
@@ -11,6 +12,8 @@ const STATUS_TONE = {
   CRITICAL: "crit",
   HIGH: "crit",
   INACTIVE: "neutral",
+  NO_DATA: "neutral",
+  NOT_ANALYSED: "neutral",
 };
 
 export function toneForStatus(status) {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   getAssets,
   getSensors,
+  getAssetHealth,
   predictSensorData,
   createAsset,
   updateAsset,
@@ -31,6 +32,8 @@ export function useDashboardData() {
   const [sensors, setSensors] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
+  const [assetHealth, setAssetHealth] = useState([]);
+  const [healthError, setHealthError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -69,6 +72,15 @@ export function useDashboardData() {
       setAlerts(alertData);
       setMaintenance(maintenanceData);
       setError("");
+
+      // Health is fetched after the core data so a health failure never hides
+      // assets, readings or alerts; the last loaded assessment is kept.
+      try {
+        setAssetHealth(await getAssetHealth());
+        setHealthError("");
+      } catch (healthErr) {
+        setHealthError(healthErr.message);
+      }
       setLastUpdated(new Date());
     } catch (err) {
       setError(err.message);
@@ -250,6 +262,8 @@ export function useDashboardData() {
     sensors,
     alerts,
     maintenance,
+    assetHealth,
+    healthError,
     loading,
     error,
     lastUpdated,

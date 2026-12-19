@@ -1,6 +1,7 @@
 import { KpiStrip } from "../components/overview/KpiStrip";
 import { TelemetryTrend } from "../components/overview/TelemetryTrend";
 import { AiConditionPanel } from "../components/overview/AiConditionPanel";
+import { AssetHealthPanel } from "../components/overview/AssetHealthPanel";
 import { ActiveAlertsPanel } from "../components/overview/ActiveAlertsPanel";
 import { UpcomingMaintenancePanel } from "../components/overview/UpcomingMaintenancePanel";
 
@@ -11,6 +12,8 @@ export function OverviewPage({ data }) {
     sensors,
     alerts,
     maintenance,
+    assetHealth,
+    healthError,
     activeAlerts,
     warningCount,
     resolvingId,
@@ -46,6 +49,8 @@ export function OverviewPage({ data }) {
         </div>
         <UpcomingMaintenancePanel loading={loading} maintenance={maintenance} />
       </div>
+
+      <AssetHealthPanel loading={loading} assetHealth={assetHealth} healthError={healthError} />
     </div>
   );
 }

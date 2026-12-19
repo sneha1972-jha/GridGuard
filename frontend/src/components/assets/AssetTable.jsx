@@ -1,5 +1,6 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { HeartPulse, Pencil, Trash2 } from "lucide-react";
 import { StatusBadge } from "../ui/StatusBadge";
+import { HealthBadge } from "../health/HealthBadge";
 import { formatStatus } from "../../lib/status";
 import { aiStatusOf, isOverTemperature, isOverVibration } from "../../lib/sensors";
 import { iconButtonClass } from "../../lib/formStyles";
@@ -18,16 +19,17 @@ function LatestReading({ sensor }) {
   );
 }
 
-export function AssetTable({ assets, latestByAsset, editingId, onEdit, onDelete }) {
+export function AssetTable({ assets, latestByAsset, healthByAsset, editingId, onEdit, onDelete, onViewHealth }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[760px] text-left text-sm">
+      <table className="w-full min-w-[880px] text-left text-sm">
         <thead className="border-b border-line bg-surface-muted text-xs text-ink-muted">
           <tr>
             <th scope="col" className="px-5 py-2.5 font-medium">Asset</th>
             <th scope="col" className="px-3 py-2.5 font-medium">Type</th>
             <th scope="col" className="px-3 py-2.5 font-medium">Location</th>
             <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
+            <th scope="col" className="px-3 py-2.5 font-medium">Health</th>
             <th scope="col" className="px-3 py-2.5 font-medium">Latest reading</th>
             <th scope="col" className="px-3 py-2.5 font-medium">AI status</th>
             <th scope="col" className="px-5 py-2.5 text-right font-medium">
@@ -55,6 +57,9 @@ export function AssetTable({ assets, latestByAsset, editingId, onEdit, onDelete 
                   <StatusBadge status={asset.status} />
                 </td>
                 <td className="px-3 py-3">
+                  <HealthBadge assessment={healthByAsset.get(asset.id)} />
+                </td>
+                <td className="px-3 py-3">
                   <LatestReading sensor={sensor} />
                 </td>
                 <td className="px-3 py-3">
@@ -66,6 +71,16 @@ export function AssetTable({ assets, latestByAsset, editingId, onEdit, onDelete 
                 </td>
                 <td className="px-5 py-3">
                   <div className="flex justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onViewHealth(asset.id)}
+                      disabled={!healthByAsset.has(asset.id)}
+                      className={`${iconButtonClass} disabled:opacity-40`}
+                      title="View health details"
+                      aria-label={`View health of ${asset.name}`}
+                    >
+                      <HeartPulse size={16} aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onEdit(asset)}

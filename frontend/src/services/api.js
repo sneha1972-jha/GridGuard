@@ -22,6 +22,13 @@ export async function getSensorHistory(assetId, limit = 50) {
   return response.json();
 }
 
+// Rule-based health assessment of every asset, computed by the backend.
+export async function getAssetHealth() {
+  const response = await fetch(`${API_BASE_URL}/assets/health`);
+  if (!response.ok) throw new Error("Failed to fetch asset health");
+  return response.json();
+}
+
 export async function createAsset(asset) {
   const response = await fetch(`${API_BASE_URL}/assets`, {
     method: "POST",

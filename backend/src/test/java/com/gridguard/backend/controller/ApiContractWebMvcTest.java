@@ -7,6 +7,9 @@ import com.gridguard.backend.ai.AiServiceException;
 import com.gridguard.backend.exception.ConflictException;
 import com.gridguard.backend.exception.InvalidRequestException;
 import com.gridguard.backend.exception.ResourceNotFoundException;
+import com.gridguard.backend.health.AssetHealthResponse;
+import com.gridguard.backend.health.AssetHealthService;
+import com.gridguard.backend.health.HealthStatus;
 import com.gridguard.backend.model.Alert;
 import com.gridguard.backend.model.Asset;
 import com.gridguard.backend.model.Maintenance;
@@ -87,6 +90,9 @@ class ApiContractWebMvcTest {
     @MockitoBean
     private AiPredictionService aiPredictionService;
 
+    @MockitoBean
+    private AssetHealthService assetHealthService;
+
     private Asset asset;
 
     @BeforeEach
@@ -116,6 +122,72 @@ class ApiContractWebMvcTest {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("GridGuard 2.0 Backend is Running!"));
+    }
+
+    @Nested
+    @DisplayName("/api/assets/health")
+    class AssetHealth {
+
+        private AssetHealthResponse noData() {
+            return new AssetHealthResponse(9L, "test-phase2", "PUMP", "ACTIVE", HealthStatus.NO_DATA,
+                    null, null, "No sensor readings are stored for this asset.", "Heuristic",
+                    Instant.parse("2026-12-19T10:00:00Z"),
+                    new AssetHealthResponse.Limits(70.0, 3.0, "Pressure is displayed only"),
+                    null, List.of(),
+                    new AssetHealthResponse.History(10, 0, 3, false, 0, null, null, null),
+                    new AssetHealthResponse.MlSignal("NOT_ANALYSED", null, null, "No readings", false, "synthetic"),
+                    List.of(), List.of(),
+                    List.of(new AssetHealthResponse.Recommendation("CHECK_DATA_SOURCE", "Check sensors")),
+                    List.of());
+        }
+
+        @Test
+        @DisplayName("GET lists health for every asset")
+        void list() throws Exception {
+            when(assetHealthService.assessAll()).thenReturn(List.of(noData()));
+
+            mockMvc.perform(get("/api/assets/health"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].assetId").value(9))
+                    .andExpect(jsonPath("$[0].health").value("NO_DATA"))
+                    .andExpect(jsonPath("$[0].score").doesNotExist())
+                    .andExpect(jsonPath("$[0].limits.vibrationMax").value(3.0))
+                    .andExpect(jsonPath("$[0].ml.prediction").value("NOT_ANALYSED"))
+                    .andExpect(jsonPath("$[0].recommendations[0].code").value("CHECK_DATA_SOURCE"))
+                    .andExpect(jsonPath("$[0].assessedAt").value("2026-12-19T10:00:00Z"));
+        }
+
+        @Test
+        @DisplayName("GET /{id}/health returns one asset")
+        void single() throws Exception {
+            when(assetHealthService.assess(9L)).thenReturn(Optional.of(noData()));
+
+            mockMvc.perform(get("/api/assets/9/health"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.assetName").value("test-phase2"));
+        }
+
+        @Test
+        @DisplayName("GET /{id}/health for an unknown asset is a 404 ApiError")
+        void unknown() throws Exception {
+            when(assetHealthService.assess(404L)).thenReturn(Optional.empty());
+
+            mockMvc.perform(get("/api/assets/404/health"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.status").value(404))
+                    .andExpect(jsonPath("$.path").value("/api/assets/404/health"))
+                    .andExpect(jsonPath("$.message").exists());
+        }
+
+        @Test
+        @DisplayName("GET /api/assets/{id} still reaches the asset endpoint")
+        void assetRouteUnaffected() throws Exception {
+            when(assetService.getAssetById(2L)).thenReturn(Optional.of(asset));
+
+            mockMvc.perform(get("/api/assets/2"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.name").value("Transformer-03"));
+        }
     }
 
     @Nested
