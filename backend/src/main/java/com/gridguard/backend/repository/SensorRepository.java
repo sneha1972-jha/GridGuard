@@ -24,4 +24,6 @@ public interface SensorRepository extends JpaRepository<Sensor, Long> {
 
     // Newest first; the page size limits how many readings are returned.
     List<Sensor> findByAsset_IdOrderByIdDesc(Long assetId, Pageable pageable);
+
+    long countByAsset_Id(Long assetId);
 }

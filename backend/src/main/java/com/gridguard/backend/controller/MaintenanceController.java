@@ -1,5 +1,6 @@
 package com.gridguard.backend.controller;
 
+import com.gridguard.backend.exception.ResourceNotFoundException;
 import com.gridguard.backend.model.Maintenance;
 import com.gridguard.backend.service.MaintenanceService;
 import org.springframework.http.ResponseEntity;
@@ -9,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/maintenance")
-@CrossOrigin(origins = "http://localhost:5173")
 public class MaintenanceController {
 
     private final MaintenanceService maintenanceService;
@@ -29,10 +29,9 @@ public class MaintenanceController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Maintenance> getMaintenanceById(@PathVariable Long id) {
+    public Maintenance getMaintenanceById(@PathVariable Long id) {
         return maintenanceService.getMaintenanceById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Maintenance record", id));
     }
 
     @PostMapping
@@ -41,12 +40,8 @@ public class MaintenanceController {
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<Maintenance> updateStatus(
-            @PathVariable Long id,
-            @RequestParam String status) {
-        return maintenanceService.updateMaintenanceStatus(id, status)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Maintenance updateStatus(@PathVariable Long id, @RequestParam String status) {
+        return maintenanceService.updateMaintenanceStatus(id, status);
     }
 
     @DeleteMapping("/{id}")

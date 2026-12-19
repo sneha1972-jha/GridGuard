@@ -8,6 +8,8 @@ ANOMALY -0.0016).
 """
 import math
 import os
+import subprocess
+import sys
 
 import pandas as pd
 import pytest
@@ -106,20 +108,30 @@ def test_malformed_json_returns_422(client):
     assert response.status_code == 422
 
 
-def test_numeric_string_is_coerced_by_pydantic(client):
-    """Current behaviour (pydantic lax mode): "55" is accepted as 55.0."""
+def test_numeric_string_is_rejected(client):
+    """Strict mode: "55" is not a JSON number, so it is rejected."""
     response = client.post("/predict", json={**NORMAL_INPUT, "temperature": "55"})
 
-    assert response.status_code == 200
-    assert response.json()["temperature"] == 55.0
+    assert response.status_code == 422
 
 
-def test_boolean_is_coerced_to_number(client):
-    """Current behaviour: true is accepted as 1.0 instead of being rejected."""
-    response = client.post("/predict", json={**NORMAL_INPUT, "temperature": True})
+@pytest.mark.parametrize("flag", [True, False])
+def test_boolean_is_rejected(client, flag):
+    """Strict mode: true/false are no longer read as 1.0/0.0."""
+    response = client.post("/predict", json={**NORMAL_INPUT, "vibration": flag})
 
-    assert response.status_code == 200
-    assert response.json()["temperature"] == 1.0
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "vibration"]
+
+
+def test_validation_error_shape(client):
+    """422 bodies carry the backend-style status/message plus FastAPI's detail list."""
+    body = client.post("/predict", json={"temperature": 55.0}).json()
+
+    assert body["status"] == 422
+    assert body["message"] == "Invalid sensor data"
+    assert {tuple(error["loc"]) for error in body["detail"]} == {
+        ("body", "vibration"), ("body", "pressure")}
 
 
 def test_extra_fields_are_ignored(client):
@@ -129,14 +141,26 @@ def test_extra_fields_are_ignored(client):
     assert set(response.json()) == RESPONSE_KEYS
 
 
+@pytest.mark.parametrize("field", FEATURES)
 @pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity"])
-def test_non_finite_numbers_crash_with_500(lenient_client, token):
-    """Known defect: Python's JSON parser accepts NaN/Infinity, pydantic allows
-    them, and scikit-learn then raises ValueError, which surfaces as HTTP 500."""
-    payload = f'{{"temperature": {token}, "vibration": 2.0, "pressure": 100.0}}'
+def test_non_finite_numbers_are_rejected(lenient_client, field, token):
+    """Python's JSON parser accepts NaN/Infinity; the model now rejects them with
+    422 before they reach scikit-learn (previously HTTP 500)."""
+    values = {"temperature": "55.0", "vibration": "2.0", "pressure": "100.0", field: token}
+    payload = "{" + ", ".join(f'"{k}": {v}' for k, v in values.items()) + "}"
     response = lenient_client.post("/predict", content=payload,
                                    headers={"Content-Type": "application/json"})
-    assert response.status_code == 500
+    assert response.status_code == 422
+
+
+def test_model_loads_from_any_working_directory(tmp_path):
+    """app.py finds the model next to itself, even when started elsewhere."""
+    code = f"import sys; sys.path.insert(0, {ML_DIR!r}); import app; print(app.MODEL_PATH.name)"
+    result = subprocess.run([sys.executable, "-c", code], cwd=tmp_path,
+                            capture_output=True, text=True, timeout=120)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "isolation_forest_model.pkl"
 
 
 # 4. Response structure and prediction values ------------------------------

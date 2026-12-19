@@ -3,10 +3,14 @@ package com.gridguard.backend.service;
 import com.gridguard.backend.ai.AiPredictionRequest;
 import com.gridguard.backend.ai.AiPredictionResponse;
 import com.gridguard.backend.ai.AiPredictionService;
+import com.gridguard.backend.ai.AiServiceException;
+import com.gridguard.backend.exception.InvalidRequestException;
+import com.gridguard.backend.exception.ResourceNotFoundException;
 import com.gridguard.backend.model.Alert;
 import com.gridguard.backend.model.Asset;
 import com.gridguard.backend.model.Sensor;
 import com.gridguard.backend.repository.AlertRepository;
+import com.gridguard.backend.repository.AssetRepository;
 import com.gridguard.backend.repository.SensorRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,12 +18,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,10 +40,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Characterisation tests for {@link SensorService}: they pin down the current
- * behaviour of SensorService.addSensor (threshold alerts, AI analysis, duplicate
- * prevention) so later refactoring cannot change it unnoticed. Repositories and
- * the ML client are mocked, so no database or FastAPI process is involved.
+ * Unit tests for {@link SensorService}: threshold alerts, AI analysis, duplicate
+ * prevention and failure handling. Repositories and the ML client are mocked and
+ * transactions run inline, so no database or FastAPI process is involved.
+ * Real transaction/rollback behaviour is covered by SensorIngestionTransactionTest.
  */
 @ExtendWith(MockitoExtension.class)
 class SensorServiceTest {
@@ -54,9 +60,11 @@ class SensorServiceTest {
     private AlertRepository alertRepository;
 
     @Mock
+    private AssetRepository assetRepository;
+
+    @Mock
     private AiPredictionService aiPredictionService;
 
-    @InjectMocks
     private SensorService sensorService;
 
     private Asset asset;
@@ -65,6 +73,10 @@ class SensorServiceTest {
     void setUp() {
         asset = new Asset("Transformer-03", "TRANSFORMER", "Substation-C", "ACTIVE");
         asset.setId(ASSET_ID);
+
+        sensorService = new SensorService(sensorRepository, alertRepository, assetRepository,
+                aiPredictionService, TransactionOperations.withoutTransaction());
+        lenient().when(assetRepository.findById(ASSET_ID)).thenReturn(Optional.of(asset));
 
         // The repository returns the entity it was given, like JPA save() does.
         lenient().when(sensorRepository.save(any(Sensor.class)))
@@ -131,17 +143,40 @@ class SensorServiceTest {
         }
 
         @Test
-        @DisplayName("a reading without an asset is saved but skips thresholds and AI")
+        @DisplayName("a reading without an asset is rejected and nothing is saved")
         void readingWithoutAsset() {
-            Sensor input = reading(95.0, 6.0, 140.0, null);
+            assertThatThrownBy(() -> sensorService.addSensor(reading(95.0, 6.0, 140.0, null)))
+                    .isInstanceOf(InvalidRequestException.class)
+                    .hasMessage("asset.id is required");
 
-            Sensor result = sensorService.addSensor(input);
-
-            assertThat(result).isSameAs(input);
-            assertThat(result.getAiPrediction()).isNull();
-            verify(sensorRepository, times(1)).save(input);
+            verify(sensorRepository, never()).save(any());
             verify(aiPredictionService, never()).predict(any());
-            verify(alertRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a reading for an unknown asset is rejected with 404 and nothing is saved")
+        void readingForUnknownAsset() {
+            Asset unknown = new Asset();
+            unknown.setId(999L);
+            when(assetRepository.findById(999L)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> sensorService.addSensor(reading(55.0, 2.0, 100.0, unknown)))
+                    .isInstanceOf(ResourceNotFoundException.class)
+                    .hasMessage("Asset 999 not found");
+            verify(sensorRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("the stored asset replaces the {id}-only reference from the request")
+        void assetIsResolved() {
+            mlReturns("NORMAL", 0.1959);
+            Asset reference = new Asset();
+            reference.setId(ASSET_ID);
+
+            Sensor result = sensorService.addSensor(reading(55.0, 2.0, 100.0, reference));
+
+            assertThat(result.getAsset()).isSameAs(asset);
+            assertThat(result.getAsset().getName()).isEqualTo("Transformer-03");
         }
     }
 
@@ -296,7 +331,7 @@ class SensorServiceTest {
     }
 
     @Nested
-    @DisplayName("7. FastAPI unavailable")
+    @DisplayName("7. ML failures never fail the request")
     class MlUnavailable {
 
         @Test
@@ -317,17 +352,54 @@ class SensorServiceTest {
         }
 
         @Test
-        @DisplayName("any other exception propagates after the reading was already saved")
-        void otherExceptionsPropagate() {
-            when(aiPredictionService.predict(any()))
-                    .thenThrow(new IllegalStateException("unexpected"));
+        @DisplayName("an AiServiceException (503/502 from the client) keeps the reading")
+        void aiServiceExceptionHandled() {
+            when(aiPredictionService.predict(any())).thenThrow(new AiServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE, "AI service is unavailable or did not respond in time", null));
+
+            Sensor result = sensorService.addSensor(reading(55.0, 2.0, 100.0, asset));
+
+            assertThat(result.getAiPrediction()).isNull();
+            verify(sensorRepository, times(1)).save(result);
+        }
+
+        @Test
+        @DisplayName("an unexpected exception from the ML call is contained as well")
+        void unexpectedExceptionContained() {
+            when(aiPredictionService.predict(any())).thenThrow(new IllegalStateException("unexpected"));
             Sensor input = reading(55.0, 2.0, 100.0, asset);
 
-            assertThatThrownBy(() -> sensorService.addSensor(input))
-                    .isInstanceOf(IllegalStateException.class);
-            // Documented current behaviour: there is no transaction, so the
-            // first save has already happened when the exception escapes.
+            Sensor result = sensorService.addSensor(input);
+
+            assertThat(result).isSameAs(input);
+            assertThat(result.getAiPrediction()).isNull();
             verify(sensorRepository, times(1)).save(input);
+        }
+
+        @Test
+        @DisplayName("a null ML response is treated as no prediction")
+        void nullResponse() {
+            when(aiPredictionService.predict(any())).thenReturn(null);
+
+            Sensor result = sensorService.addSensor(reading(55.0, 2.0, 100.0, asset));
+
+            assertThat(result.getAiPrediction()).isNull();
+            verify(sensorRepository, times(1)).save(result);
+        }
+
+        @Test
+        @DisplayName("if storing the AI result fails, the reading is returned without a prediction")
+        void aiStoreFailure() {
+            mlReturns("ANOMALY", -0.05);
+            when(sensorRepository.save(any(Sensor.class)))
+                    .thenAnswer(invocation -> invocation.getArgument(0))
+                    .thenThrow(new IllegalStateException("database unavailable"));
+
+            Sensor result = sensorService.addSensor(reading(55.0, 2.0, 100.0, asset));
+
+            assertThat(result.getAiPrediction()).isNull();
+            assertThat(result.getAnomalyScore()).isNull();
+            verify(alertRepository, never()).save(any());
         }
     }
 

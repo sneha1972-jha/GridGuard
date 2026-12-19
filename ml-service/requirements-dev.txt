@@ -1,0 +1,7 @@
+# Tests (pytest tests/) and the data analysis scripts, on top of the runtime set.
+# Pinned to the versions installed in ml-service/venv on 2026-12-19.
+-r requirements.txt
+pytest==9.2.0
+httpx==0.29.0
+matplotlib==3.11.2
+seaborn==0.13.2

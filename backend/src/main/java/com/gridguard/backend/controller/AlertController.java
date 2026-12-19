@@ -1,6 +1,6 @@
-
 package com.gridguard.backend.controller;
 
+import com.gridguard.backend.exception.ResourceNotFoundException;
 import com.gridguard.backend.model.Alert;
 import com.gridguard.backend.service.AlertService;
 import org.springframework.http.ResponseEntity;
@@ -10,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/alerts")
-@CrossOrigin(origins = "http://localhost:5173")
 public class AlertController {
 
     private final AlertService alertService;
@@ -30,10 +29,9 @@ public class AlertController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Alert> getAlertById(@PathVariable Long id) {
+    public Alert getAlertById(@PathVariable Long id) {
         return alertService.getAlertById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Alert", id));
     }
 
     @PostMapping
@@ -41,14 +39,10 @@ public class AlertController {
         return alertService.createAlert(alert);
     }
 
+    // Status is case-insensitive; only ACTIVE -> RESOLVED is allowed (409 otherwise).
     @PutMapping("/{id}/status")
-    public ResponseEntity<Alert> updateStatus(
-            @PathVariable Long id,
-            @RequestParam String status) {
-
-        return alertService.updateAlertStatus(id, status)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public Alert updateStatus(@PathVariable Long id, @RequestParam String status) {
+        return alertService.updateAlertStatus(id, status);
     }
 
     @DeleteMapping("/{id}")

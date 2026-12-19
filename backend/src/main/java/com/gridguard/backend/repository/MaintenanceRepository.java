@@ -7,4 +7,6 @@ import java.util.List;
 public interface MaintenanceRepository extends JpaRepository<Maintenance, Long> {
 
     List<Maintenance> findByStatus(String status);
+
+    long countByAsset_Id(Long assetId);
 }

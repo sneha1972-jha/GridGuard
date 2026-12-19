@@ -13,4 +13,6 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
         String status,
         String messagePrefix
     );
+
+    long countByAsset_Id(Long assetId);
 }

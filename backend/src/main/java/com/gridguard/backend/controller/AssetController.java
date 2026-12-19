@@ -1,6 +1,6 @@
-
 package com.gridguard.backend.controller;
 
+import com.gridguard.backend.exception.ResourceNotFoundException;
 import com.gridguard.backend.model.Asset;
 import com.gridguard.backend.service.AssetService;
 import jakarta.validation.Valid;
@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:5173")
 @RequestMapping("/api/assets")
 public class AssetController {
 
@@ -26,10 +25,9 @@ public class AssetController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Asset> getAssetById(@PathVariable Long id) {
+    public Asset getAssetById(@PathVariable Long id) {
         return assetService.getAssetById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Asset", id));
     }
 
     @PostMapping
@@ -38,23 +36,15 @@ public class AssetController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Asset> updateAsset(
-            @PathVariable Long id,
-            @Valid @RequestBody Asset asset) {
-
+    public Asset updateAsset(@PathVariable Long id, @Valid @RequestBody Asset asset) {
         return assetService.updateAsset(id, asset)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Asset", id));
     }
 
+    // 204 when deleted, 404 when missing, 409 while readings/alerts/maintenance refer to it.
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteAsset(@PathVariable Long id) {
-        if (assetService.deleteAsset(id)) {
-            return ResponseEntity.noContent().build();
-        }
-
-        return ResponseEntity.notFound().build();
+        assetService.deleteAsset(id);
+        return ResponseEntity.noContent().build();
     }
 }
-
-

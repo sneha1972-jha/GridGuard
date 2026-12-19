@@ -1,6 +1,7 @@
 
 package com.gridguard.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 
@@ -9,6 +10,9 @@ public class Maintenance {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    // Assigned by the database; a client-supplied id is ignored so a POST
+    // can never overwrite an existing record.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long id;
 
     private String description;

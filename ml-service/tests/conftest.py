@@ -1,8 +1,7 @@
 """Shared pytest fixtures for the GridGuard ML service.
 
-app.py loads "isolation_forest_model.pkl" with a relative path, so the
-working directory must be the ml-service folder before it is imported. The
-model file is only read, never written.
+app.py resolves "isolation_forest_model.pkl" next to itself, so the tests work
+from any working directory. The model file is only read, never written.
 """
 import os
 import sys
@@ -15,11 +14,10 @@ from fastapi.testclient import TestClient
 ML_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEATURES = ["temperature", "vibration", "pressure"]
 
-os.chdir(ML_DIR)
 if ML_DIR not in sys.path:
     sys.path.insert(0, ML_DIR)
 
-import app as ml_app  # noqa: E402  (must follow the chdir above)
+import app as ml_app  # noqa: E402  (must follow the sys.path change above)
 
 
 @pytest.fixture(scope="session")

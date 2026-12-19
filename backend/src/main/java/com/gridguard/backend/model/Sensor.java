@@ -19,6 +19,9 @@ public class Sensor {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    // Assigned by the database; a client-supplied id is ignored so a POST
+    // can never overwrite an existing record.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Long id;
 
     private Double temperature;
