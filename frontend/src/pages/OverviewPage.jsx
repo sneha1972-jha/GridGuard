@@ -11,7 +11,6 @@ export function OverviewPage({ data }) {
     sensors,
     alerts,
     maintenance,
-    sensorHistory,
     activeAlerts,
     warningCount,
     resolvingId,
@@ -31,7 +30,7 @@ export function OverviewPage({ data }) {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <TelemetryTrend loading={loading} sensors={sensors} sensorHistory={sensorHistory} />
+          <TelemetryTrend loading={loading} sensors={sensors} />
         </div>
         <AiConditionPanel loading={loading} sensors={sensors} />
       </div>

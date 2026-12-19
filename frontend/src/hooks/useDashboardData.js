@@ -31,7 +31,6 @@ export function useDashboardData() {
   const [sensors, setSensors] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [maintenance, setMaintenance] = useState([]);
-  const [sensorHistory, setSensorHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -71,21 +70,6 @@ export function useDashboardData() {
       setMaintenance(maintenanceData);
       setError("");
       setLastUpdated(new Date());
-
-      if (sensorData.length > 0) {
-        const firstSensor = sensorData[0];
-
-        setSensorHistory((previous) =>
-          [
-            ...previous,
-            {
-              time: new Date().toLocaleTimeString(),
-              temperature: firstSensor.temperature ?? 0,
-              vibration: firstSensor.vibration ?? 0,
-            },
-          ].slice(-20)
-        );
-      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -266,7 +250,6 @@ export function useDashboardData() {
     sensors,
     alerts,
     maintenance,
-    sensorHistory,
     loading,
     error,
     lastUpdated,

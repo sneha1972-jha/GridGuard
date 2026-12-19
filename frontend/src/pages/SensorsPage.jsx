@@ -5,11 +5,15 @@ import { EmptyState, Skeleton } from "../components/ui/StateViews";
 import { FilterTabs } from "../components/ui/FilterTabs";
 import { SensorTable } from "../components/sensors/SensorTable";
 import { SensorTrendChart } from "../components/sensors/SensorTrendChart";
+import { AssetPicker } from "../components/sensors/AssetPicker";
+import { useSelectedAsset } from "../hooks/useSelectedAsset";
+import { HISTORY_LIMIT, useSensorHistory } from "../hooks/useSensorHistory";
 import {
   TEMPERATURE_LIMIT,
   VIBRATION_LIMIT,
   aiStatusOf,
   isOverThreshold,
+  toHistoryPoint,
 } from "../lib/sensors";
 
 const FILTERS = [
@@ -21,7 +25,10 @@ const FILTERS = [
 ];
 
 export function SensorsPage({ data }) {
-  const { sensors, sensorHistory, loading } = data;
+  const { sensors, loading } = data;
+  const { assetId, setAssetId, options: assetOptions, latest } = useSelectedAsset(sensors);
+  const { history, loading: historyLoading, error: historyError } = useSensorHistory(assetId);
+  const points = history.map(toHistoryPoint);
   const [filter, setFilter] = useState("ALL");
 
   const options = FILTERS.map((option) => ({
@@ -32,33 +39,41 @@ export function SensorsPage({ data }) {
   const activeFilter = FILTERS.find((option) => option.id === filter);
   const visibleSensors = sensors.filter(activeFilter.test);
 
-  const firstAssetName = sensors[0]?.asset?.name ?? "Unknown Asset";
-  const trendDescription = sensors[0]
-    ? `${firstAssetName} · first sensor · last ${sensorHistory.length} of 20 samples`
-    : "First sensor · last 20 samples";
+  const trendDescription = latest
+    ? `${latest.asset.name} · last ${points.length} of up to ${HISTORY_LIMIT} stored readings`
+    : `Last ${HISTORY_LIMIT} stored readings`;
+  const chartLoading = loading || historyLoading;
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <AssetPicker id="sensors-asset" assets={assetOptions} value={assetId} onChange={setAssetId} />
+        {historyError && (
+          <p role="alert" className="text-xs text-crit">
+            {historyError}. Showing the last loaded history.
+          </p>
+        )}
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <SensorTrendChart
           title="Temperature trend"
           description={trendDescription}
-          data={sensorHistory}
+          data={points}
           dataKey="temperature"
           name="Temperature (°C)"
           color="#0e7490"
           limit={TEMPERATURE_LIMIT}
-          loading={loading}
+          loading={chartLoading}
         />
         <SensorTrendChart
           title="Vibration trend"
           description={trendDescription}
-          data={sensorHistory}
+          data={points}
           dataKey="vibration"
           name="Vibration"
           color="#b45309"
           limit={VIBRATION_LIMIT}
-          loading={loading}
+          loading={chartLoading}
         />
       </div>
 

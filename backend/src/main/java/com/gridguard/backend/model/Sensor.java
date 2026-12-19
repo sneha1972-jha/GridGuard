@@ -1,12 +1,18 @@
 
 package com.gridguard.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 public class Sensor {
@@ -24,7 +30,26 @@ private Double anomalyScore;
     @JoinColumn(name = "asset_id")
     private Asset asset;
 
+    // When the reading was first stored. Assigned by the server on insert only:
+    // updatable = false keeps it unchanged when SensorService saves the AI
+    // result onto the same row, and READ_ONLY ignores any client-sent value.
+    // Readings stored before this column existed keep a null value.
+    @Column(name = "recorded_at", updatable = false)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant recordedAt;
+
     public Sensor() {
+    }
+
+    @PrePersist
+    void onCreate() {
+        // The column stores microseconds (timestamp(6)); truncating here keeps
+        // the value returned by POST identical to the stored one.
+        recordedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public Instant getRecordedAt() {
+        return recordedAt;
     }
 
     public Long getId() {

@@ -14,6 +14,14 @@ export async function getSensors() {
   return response.json();
 }
 
+// Stored readings of one asset, oldest first (backend caps limit at 500).
+export async function getSensorHistory(assetId, limit = 50) {
+  const params = new URLSearchParams({ assetId: String(assetId), limit: String(limit) });
+  const response = await fetch(`${API_BASE_URL}/sensors/history?${params}`);
+  if (!response.ok) throw new Error("Failed to fetch sensor history");
+  return response.json();
+}
+
 export async function createAsset(asset) {
   const response = await fetch(`${API_BASE_URL}/assets`, {
     method: "POST",
