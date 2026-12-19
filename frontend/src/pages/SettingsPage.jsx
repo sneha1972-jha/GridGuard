@@ -22,7 +22,7 @@ export function SettingsPage() {
       <Panel title="Preferences">
         <EmptyState
           icon={Settings}
-          title="Frontend preferences arrive in Phase 3"
+          title="No workstation preferences yet"
           description="Only workstation preferences will live here. Backend settings are not exposed by the API."
         />
       </Panel>

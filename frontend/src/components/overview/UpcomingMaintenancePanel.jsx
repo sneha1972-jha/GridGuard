@@ -2,17 +2,13 @@ import { CalendarCheck } from "lucide-react";
 import { Panel, PanelLink } from "../ui/Panel";
 import { EmptyState, Skeleton } from "../ui/StateViews";
 import { StatusBadge } from "../ui/StatusBadge";
-
-function isOverdue(dateString) {
-  if (!dateString) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return dateString < today;
-}
+import { compareByScheduledDate, isOverdue, todayLocal } from "../../lib/maintenance";
 
 export function UpcomingMaintenancePanel({ loading, maintenance }) {
+  const today = todayLocal();
   const open = maintenance
     .filter((item) => item.status !== "COMPLETED")
-    .sort((a, b) => String(a.scheduledDate ?? "").localeCompare(String(b.scheduledDate ?? "")));
+    .sort(compareByScheduledDate);
 
   return (
     <Panel
@@ -39,7 +35,7 @@ export function UpcomingMaintenancePanel({ loading, maintenance }) {
       ) : (
         <ul className="flex flex-col divide-y divide-line">
           {open.slice(0, 5).map((item) => {
-            const overdue = isOverdue(item.scheduledDate);
+            const overdue = isOverdue(item, today);
             return (
               <li key={item.id} className="flex items-start justify-between gap-3 px-5 py-3">
                 <div className="flex min-w-0 flex-col gap-1">

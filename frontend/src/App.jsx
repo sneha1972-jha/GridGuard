@@ -4,12 +4,12 @@ import { DEFAULT_ROUTE, PAGE_META, ROUTE_IDS } from "./config/navigation";
 import { AppShell } from "./components/layout/AppShell";
 import { ErrorBanner } from "./components/ui/StateViews";
 import { OverviewPage } from "./pages/OverviewPage";
-import { LegacyPage } from "./pages/LegacyPage";
-import { LEGACY_ROUTE_PHASE } from "./config/legacyRoutes";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AssetsPage } from "./pages/AssetsPage";
 import { SensorsPage } from "./pages/SensorsPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { AiAnalyticsPage } from "./pages/AiAnalyticsPage";
+import { MaintenancePage } from "./pages/MaintenancePage";
 
 function App() {
   const data = useDashboardData();
@@ -23,8 +23,9 @@ function App() {
   else if (route === "assets") page = <AssetsPage data={data} />;
   else if (route === "sensors") page = <SensorsPage data={data} />;
   else if (route === "alerts") page = <AlertsPage data={data} />;
+  else if (route === "ai") page = <AiAnalyticsPage data={data} />;
+  else if (route === "maintenance") page = <MaintenancePage data={data} />;
   else if (route === "settings") page = <SettingsPage />;
-  else if (route in LEGACY_ROUTE_PHASE) page = <LegacyPage route={route} data={data} />;
 
   return (
     <AppShell
